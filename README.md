@@ -74,6 +74,8 @@ If macOS refuses to open a .command file ("unidentified developer" or "could not
 
 ## Android (the app has not run on a phone with an FX6 yet)
 
+**App 0.4 (2026-11-29): new screen.** It scrolls at any text size, with *Setup* and *Log* tabs; *Self-test*, *Dry run*, *USB devices* and *Export logs* are under *Tools*; a run shows its last line, whether the camera is on USB and then the result in a bar at the bottom, and *Share zip* sends the exported logs from the phone. The buttons run the same steps as before.
+
 `android/FX6-OpenGate.apk` (0.2) runs this kit from a phone connected to the camera by USB (with an OTG adapter or cable if needed). It carries exactly the files in `windows/tools` of this commit and runs them unchanged; only the USB access, the dialogs and the folder for the results are the phone's.
 
 1. Install the APK (allow installing from unknown sources). It installs beside the FX3, A7 IV and A7S III apps; they do not share anything on the phone.
