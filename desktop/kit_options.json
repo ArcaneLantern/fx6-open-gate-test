@@ -1,0 +1,98 @@
+{
+ "format": 1,
+ "kit": "FX6",
+ "title": "FX6 open gate",
+ "subtitle": "Firmware 6.02 · memory only: a cold boot (battery out for 10 seconds) returns the camera to stock",
+ "apply": "windows/tools/camera_tests/CT6_memory_read_check/fx6_apply.py",
+ "sessions": "windows/camera_private",
+ "python": {
+  "windows": "windows/.venv/Scripts/python.exe",
+  "macos": "macos/.venv/bin/python"
+ },
+ "systems": [
+  "windows",
+  "macos"
+ ],
+ "choices": [],
+ "boxes": [
+  {
+   "name": "Replug between steps",
+   "args": [
+    "--replug"
+   ],
+   "default": false,
+   "text": "The old way: each step in its own USB connection, with an unplug and replug of the cable in between (the newest saved read-only check must say READY first). Off: the read-only check and every step in ONE connection."
+  },
+  {
+   "name": "Movie check after apply",
+   "args": [
+    "--movie-check"
+   ],
+   "default": false,
+   "text": "After an apply: one more read-only session, the debug dump (unplug, look at the LCD, plug in again): it records what the camera ran after the apply, for the report. Nothing is written in it."
+  }
+ ],
+ "extra": [
+  "--screen",
+  "--no-screen",
+  "--no-meta"
+ ],
+ "modes": [
+  {
+   "name": "Self-test",
+   "args": [
+    "--selftest"
+   ]
+  },
+  {
+   "name": "Dry run",
+   "args": [
+    "--dry-run"
+   ]
+  }
+ ],
+ "before": [
+  "Switch the camera on to the normal shooting screen: Imager Scan Mode FF, Rec Format QFHD 23.98p in XAVC-I or XAVC-L 4:2:0 8-bit.",
+  "S&Q Motion off, Proxy Rec off. Connect USB and choose Execute (Mass Storage). Keep the camera on from the first step to the last.",
+  "Afterwards unplug the cable: the picture restarts with the open-gate state. Do not record XAVC-L 4:2:2 10-bit while it is applied."
+ ],
+ "actions": [
+  {
+   "name": "Open gate apply",
+   "args": [
+    "apply"
+   ],
+   "text": "apply the open-gate state: QFHD 23.98p (FF) XAVC-I / XAVC-L 4:2:0 records 3840x2560 (four steps after the read-only check, all in ONE USB session: output-plane memory, sensor, encoder, output size). The LCD shows the picture stretched sideways."
+  },
+  {
+   "name": "Open gate apply with screen",
+   "args": [
+    "apply",
+    "--screen"
+   ],
+   "text": "TEST: the open-gate state plus the LCD step (3:2 picture with side bars). On two FX6s the LCD step gave a broken preview; the one camera that recorded with it had no black band."
+  },
+  {
+   "name": "Open gate apply no meta",
+   "args": [
+    "apply",
+    "--no-meta"
+   ],
+   "text": "apply the open-gate state with the encoder step that leaves the file headers at 3840x2160."
+  },
+  {
+   "name": "Open gate putback",
+   "args": [
+    "putback"
+   ],
+   "text": "put every step back to stock."
+  },
+  {
+   "name": "Screen putback",
+   "args": [
+    "screen-putback"
+   ],
+   "text": "put back only the LCD step."
+  }
+ ]
+}

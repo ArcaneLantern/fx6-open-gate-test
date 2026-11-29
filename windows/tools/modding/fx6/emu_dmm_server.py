@@ -94,7 +94,37 @@ OTHER_BUILDS = {"a7c2_201": {"mod": 0x11E75A, "help": 0x98654, "getcfg": 0x59E04
                 # 0x1472abc -> 0x165ce88, unit objects 0x1472610 -> 0x165cae8 (0x1472504 -> 0x165c9dc)
                 "fx6_602": {"explicit": True, "mod_range": (0xAC33F8, 0xAC8412), "help_range": (0x572500, 0x572E00), "getcfg": 0x4F1B4C,
                             "init": 0xAC6CE8, "open": 0xAC3A62, "free": 0xAC3EF2, "fatal": (0xAC5FFE, 0xAC6048, 0xAC6092), "skip": (0xAC65CE,),
-                            "g_units": 0x165CAE8, "g_ws": 0x165CE88, "ram_end": 0x2700000}}
+                            "g_units": 0x165CAE8, "g_ws": 0x165CE88, "ram_end": 0x2700000},
+                # A1 4.00 (2026-11-28, A1 port): the A7 IV's module, given explicitly (it did not move as one block: +0xde2 up to the first
+                # reader, +0xe98 after it). match_thumb a7iv_602 -> a1_400, one hit each (the FX6's functions give the same hits): set-up
+                # 0xaffbba -> 0xb0099c, open 0xafc660 -> 0xafd442, free 0xafcadc -> 0xafd8be, readers 0xaff040 -> 0xaffe22 / 0xb00c86 -> 0xb01b1e,
+                # history 0xaff468 -> 0xb0024a, GETCFG 0x505338 -> 0x4fccc8, module start 0xafc000 -> 0xafcde2, end 0xb01400 -> 0xb0229c (the
+                # function 0xb013ea -> 0xb02286). Three byte-identical fatal reporters 0xaffc7c / 0xaffcc6 / 0xaffd10 (as the FX6). Helpers
+                # A7 IV - 0x835c (match_seed 155 votes; memclr 0x57e350 is the readers' blx). Globals A7 IV + 0x7b2e4 (diff_consts on the set-up
+                # and open, port_addr: workspace pointer 0x1472abc -> 0x14edda0, unit objects 0x1472610 -> 0x14ed8f4, 0x1472504 -> 0x14ed7e8)
+                "a1_400": {"explicit": True, "mod_range": (0xAFCDE2, 0xB0229C), "help_range": (0x57DBA4, 0x57E4A4), "getcfg": 0x4FCCC8,
+                           "init": 0xB0099C, "open": 0xAFD442, "free": 0xAFD8BE, "fatal": (0xAFFC7C, 0xAFFCC6, 0xAFFD10), "skip": (0xB0024A,),
+                           "g_units": 0x14ED8F4, "g_ws": 0x14EDDA0, "ram_end": 0x2700000},
+                # A7S III 5.01 (2026-11-28, the 4224x2816 state): the FX6's module, given explicitly (it did not move as one block: +0xac28 at
+                # its start, +0xaeb6 at the set-up). match_thumb fx6_602 -> a7s3_501, one hit each: set-up 0xac6ce8 -> 0xad1b9e, open 0xac3a62 ->
+                # 0xace6a4, free 0xac3ef2 -> 0xaceb20, readers 0xac61a4 -> 0xad1024 / 0xac7f7c -> 0xad2d20, history 0xac65ce -> 0xad144c, GETCFG
+                # 0x4f1b4c -> 0x4e5238, module start 0xac33f8 -> 0xace020; end = the A7 IV's last function 0xb013ea -> 0xad3488, + 0x16. Three
+                # byte-identical fatal reporters 0xad0e7e / 0xad0ec8 / 0xad0f12 (the FX6's 0xac5ffe / 0xac6048 / 0xac6092). Helpers: FX6
+                # 0x572500 -> 0x565cbc (match_thumb, one hit; memcpy 0x565d74, memclr 0x566468). Globals: diff_consts on the set-up and open:
+                # workspace pointer 0x165ce88 -> 0x14224d4; unit objects 0x165cae8 -> 0x1422130 (the word that holds workspace + 0x107e0 after
+                # the set-up has run here; 0x165c9dc -> 0x142201c)
+                "a7s3_501": {"explicit": True, "mod_range": (0xACE020, 0xAD349E), "help_range": (0x565CBC, 0x5665BC), "getcfg": 0x4E5238,
+                             "init": 0xAD1B9E, "open": 0xACE6A4, "free": 0xACEB20, "fatal": (0xAD0E7E, 0xAD0EC8, 0xAD0F12), "skip": (0xAD144C,),
+                             "g_units": 0x1422130, "g_ws": 0x14224D4, "ram_end": 0x2700000},
+                # FX3 7.02 (2026-11-28, the FX3's 4224x2816 state): the A7S III's module, given explicitly (-0x18514 at its start, -0x184b4 at the
+                # set-up, -0x1856a at the second reader). match_thumb a7s3_501 -> fx3_702, one hit each: set-up 0xad1b9e -> 0xab96ea, open 0xace6a4 ->
+                # 0xab6190, free 0xaceb20 -> 0xab660c, readers 0xad1024 -> 0xab8b70 / 0xad2d20 -> 0xaba7b6, history 0xad144c -> 0xab8f98, GETCFG 0x4d7a84 =
+                # the target of the module's read wrapper (b.w at 0xab60ae and 0xab60bc; A7S III 0xace5c2 -> 0x4e5238; match_thumb's 28-byte hit 0xa7e976 is another function), module start 0xace020 -> 0xab5b0c, last function 0xad3488 -> 0xabaf1a
+                # (+ 0x16), fatal reporters 0xab89ca / 0xab8a14 / 0xab8a5e, helpers 0x565cbc -> 0x558348. Globals: diff_consts on the set-up and
+                # open, A7S III - 0x295f8 (workspace pointer 0x14224d4 -> 0x13f8fdc, 0x142201c -> 0x13f8a24; unit objects 0x1422130 -> 0x13f8b38)
+                "fx3_702": {"explicit": True, "mod_range": (0xAB5B0C, 0xABAF30), "help_range": (0x558348, 0x558C48), "getcfg": 0x4D7A84,
+                            "init": 0xAB96EA, "open": 0xAB6190, "free": 0xAB660C, "fatal": (0xAB89CA, 0xAB8A14, 0xAB8A5E), "skip": (0xAB8F98,),
+                            "g_units": 0x13F8B38, "g_ws": 0x13F8FDC, "ram_end": 0x2700000}}
 
 
 def use_build(name):

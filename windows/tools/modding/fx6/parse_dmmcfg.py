@@ -65,7 +65,21 @@ RAM = {"a7iv_602": {"region_records": 0x1F730BC, "unit_records": 0x1F735BC, "gro
        # 0xb695b4) are 0xc00fa8 / 0xc02bee (match_thumb, one hit each from all three); the MOVW/MOVT values diff_consts.py lines up there:
        # every copy 0xc28 above the ZV-E1's
        "a6700_200": {"region_records": 0x257B7A4, "unit_records": 0x257BCA4, "group_records": 0x23A3D00, "head_records": 0x23A3C60,
-                     "id_rows": 0x25B6A68, "id_keys": 0x25B8A68}}
+                     "id_rows": 0x25B6A68, "id_keys": 0x25B8A68},
+       # A1 4.00 (2026-11-28, A1 port): the A7 IV's readers 0xaff040 / 0xb00c86 are 0xaffe22 / 0xb01b1e (match_thumb, one hit each; the same
+       # hits from the FX6's 0xac61a4 / 0xac7f7c); the MOVW/MOVT values diff_consts.py lines up there: every copy 0x109c78 above the A7 IV's
+       "a1_400": {"region_records": 0x207CD34, "unit_records": 0x207D234, "group_records": 0x1EA5290, "head_records": 0x1EA51F0,
+                  "id_rows": 0x20B7FF8, "id_keys": 0x20B9FF8},
+       # A7S III 5.01 (2026-11-28, the 4224x2816 state): the FX6's readers 0xac61a4 / 0xac7f7c are 0xad1024 / 0xad2d20 (match_thumb, one hit
+       # each); the MOVW/MOVT values diff_consts.py lines up there. emu_dmm_server.py --build a7s3_501 --selfcheck: the firmware's own copy
+       # after its set-up equals this parser's reading at these addresses
+       "a7s3_501": {"region_records": 0x1F8239C, "unit_records": 0x1F8289C, "group_records": 0x1DAA8F8, "head_records": 0x1DAA858,
+                    "id_rows": 0x1FBD660, "id_keys": 0x1FBF660},
+       # FX3 7.02 (2026-11-28, the FX3's 4224x2816 state): the A7S III's readers 0xad1024 / 0xad2d20 are 0xab8b70 / 0xaba7b6 (match_thumb, one hit
+       # each); the MOVW/MOVT values diff_consts.py lines up there: every copy 0x2f90 below the A7S III's. emu_dmm_server.py --build fx3_702
+       # --selfcheck: the firmware's own copy after its set-up equals this parser's reading at these addresses
+       "fx3_702": {"region_records": 0x1F7F40C, "unit_records": 0x1F7F90C, "group_records": 0x1DA7968, "head_records": 0x1DA78C8,
+                   "id_rows": 0x1FBA6D0, "id_keys": 0x1FBC6D0}}
 
 
 def find_file(build, which="nflasha8"):

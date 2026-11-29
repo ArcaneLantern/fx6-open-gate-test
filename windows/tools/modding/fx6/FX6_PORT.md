@@ -46,6 +46,24 @@ gate properly"). Published to `fx6-open-gate-test` with APK 0.2; not committed b
 - **Checks that pass**: build_dmm_fx6 (asserts incl. the two dumps), emu_dmm_server --selfcheck fx6_602, emu_fx6 (20 cases + 3 foreign),
   emu_fx6_write (all, incl. 31 new memory-step cases and the ZV-E1 / FX2 L13 libraries writing nothing), 14 `--selftest`, the dry runs, the
   publisher's checks, the app harness (7).
+- **ALT-MEMORY RUN (issue 1, tester 1, 2026-11-26 11:49Z, kit c939a87, macOS, XAVC-L 4:2:0 8-bit):** R16, L5, L19, L16 all DONE; no
+  error after L5; E95-311 on the unplug after L16; REC crashed the camera, no clip; no dump of the applied state (USB refused), battery
+  pull. Same tester earlier: L5 alone records a clean squeezed clip, then E95-311 after ~10 s of recording; their own L5 without the four
+  timing words (0xe0151c, 0xe018dc, 0xe9c0f4, 0xe01f50) = no fault in 20 s but black frames and the shadow not at the full-height window;
+  raw buffer id 0x43e = 5 x 26,214,400 (enough for 4240x2848x2). **Reading:** E95-311 comes with the sensor step's full-height state, not
+  the memory step (seen with no memory step at all); R16 does not avoid it; D16 stays default. **Column 1 (sensor mode 0x01) is used only by
+  0xe011 (a stills mode) on the FX6, which has no stills: the FX6's firmware never runs full height itself.** E95 source traced as far as
+  appFw 0xc55498 (caution module: `E%02X-%03X` from a 20-bit value 0x95311 read from a run-time table in .bss); not found in any file or as
+  a coprocessor constant. Kit texts now say: record XAVC-I; take the closing dump before pressing REC. Libraries unchanged; APK rebuilt
+  (ed48d972). Next useful runs: tester 1 with XAVC-I and D16 (separates XAVC-L from the camera); a dump taken while E95-311 shows.
+- **DEFAULT-APPLY RUN (issue 1, tester 1, 2026-11-26 18:03Z, kit 6259cd1):** D16, L5, L19, L16 DONE; E95-311 before the first REC;
+  XAVC-L 6 s / 37 s and XAVC-I 79 s at 3840x2560, every frame decodes, bottom rows real, no crash, USB fine. **XAVC-L works with D16** (the
+  crash was R16): R16's launcher removed, `--alt-memory` marked withdrawn. **New fault: top ~260 rows black on exactly half the frames,
+  period 4 (2 clean, 2 banded)**, all three clips. Tester 2 (D16, L5, L19, S16, L16; 180 deg, ISO 800, S-Log3, read from 0143's per-frame
+  camera-unit metadata 0x8108 = 10800 / 0x8109 = 1/48 / 0x810b = 800) had no band in 72 frames. Not explained: ~260 of 2560 = ~290 of 2832
+  sensor rows (~10%), also ~ 2560-2304; no buffer rotates in fours; period 4 = 23.976 vs 59.94 Hz cadence (inferred). Applied dump: core
+  log record state 14 (stock 7) with E95-311 showing. Asked: LCD-step run (tester 2's final state), shutter 1/48 / 1/100 / 1/500, tester 2's
+  settings, the 80 MB clip. Kit texts back to XAVC-I or XAVC-L; libraries unchanged; APK 97439cea.
 - **Proposed, not built**: one-connection apply (all steps in one USB session: `adj_cmd_set_file2` loads and closes the library per write, so
   several can run in one session; needs `ct6_level1_run.py`, shared by every kit).
 

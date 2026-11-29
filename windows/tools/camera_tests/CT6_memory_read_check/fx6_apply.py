@@ -1,8 +1,19 @@
 """FX6 (ILME-FX6) firmware 6.02: apply, or put back, the open-gate state in the camera's MEMORY.
 
-  python fx6_apply.py apply    [--screen] [--alt-memory] [--no-meta] [--dry-run] [--no-movie-session]
-  python fx6_apply.py putback  [--no-screen] [--dry-run]
-  python fx6_apply.py screen | screen-putback  [--dry-run]
+  python fx6_apply.py apply    [--screen] [--alt-memory] [--no-meta] [--dry-run | --selftest] [--replug] [--movie-check]
+  python fx6_apply.py putback  [--no-screen] [--dry-run | --selftest] [--replug]
+  python fx6_apply.py screen | screen-putback  [--dry-run | --selftest] [--replug]
+
+ONE USB SESSION (2026-11-29): every step of a run goes to the camera in ONE service session (one_session.py): one wait for the camera as a
+USB drive, no unplugging between steps. An apply (and screen) starts that session with the kit's READ-ONLY check (check_readonly's
+library): nothing is written unless it says VERDICT READY, so no separate check_readonly run is needed first. Each step is still the pinned
+library, run by fx6_run.py's own per-library code; the session stops at the first step that does not end in DONE or NOTHING TO DO. Before
+the camera, the whole plan runs on the simulated camera. The picture stays stopped for the whole session and restarts once, at the unplug,
+with every step written. NOT RUN ON AN FX6 YET (it ran on an A7 IV and an FX2).
+  --replug       the old way: each step in its own USB session, with an unplug and replug in between (and the newest saved
+                 check_readonly must say READY first); the picture restarts after each step, as on the testers' FX6s
+  --movie-check  after apply or screen: the closing read-only session, the debug dump (a second connection). Off by default.
+  --dry-run / --selftest also run the whole plan as ONE simulated session (not with --replug).
 
 The FX6 counterpart of fx3_apply.py: the FX3's open-gate state (which records a true 3840x2560 file of the whole sensor area on two
 FX3s, 2026-11-24) ported to the FX6 6.02. The FX6's coprocessor software carries the FX3's imager code and tables at other addresses;
@@ -20,15 +31,20 @@ RUN ON TWO FX6s (2026-11-25/26, repo issues 1 and 2). What they showed, and what
   straight after L5 (picture black until the next step), the other after ~10 s of recording with L5 alone (no memory step at all), and
   again after the full apply with the memory variant R16 (2026-11-26, issue 1). Its source is not known. The FX6's own firmware never
   runs the sensor's full-height mode (only the stills mode 0xe011 uses it, and the FX6 has no stills), so this state is new to it.
-- XAVC-L: with the full apply (R16) one FX6 crashed on REC and wrote no clip. Only XAVC-I has recorded with the memory step.
+- XAVC-L: with the variant R16 one FX6 crashed on REC and wrote no clip; the same camera with D16 (the default) recorded XAVC-L
+  (6 s, 37 s) and XAVC-I (79 s) at 3840x2560, E95-311 showing throughout (2026-11-26, issue 1). R16 is withdrawn (no launcher).
+- That run's clips have the top ~260 rows BLACK on half the frames, in a fixed 2-on-2-off pattern (two frames clean, two banded).
+  Tester 2's clips (D16, L5, L19, S16, L16; 180 degrees, ISO 800) had no band in 72 consecutive frames. The cause is not known; what
+  differs is the screen step and the camera's settings.
 
-  apply    four steps, each its own USB session:
-             D16  output-plane memory (dmm7slot_fx6_v1; --alt-memory: R16, dmm7slot_fx6_v2, a variant that has not run on a camera)
+  apply    four steps (after the read-only check, in one USB session):
+             D16  output-plane memory (dmm7slot_fx6_v1; --alt-memory: R16, dmm7slot_fx6_v2, withdrawn: XAVC-L crashed on REC with it)
              L5   sensor side (ogsq_fx6_v1)
              L19  encoder side (ogfile2560_xavc_fx6_v2: XAVC-I QFHD and XAVC-L QFHD 4:2:0 8-bit at 23.98p / 25p record 3840x2560 and the MXF
                   picture descriptor says 3840x2560, 3:2; NOT XAVC-L 4:2:2 10-bit. --no-meta: N19, the header keeps 3840x2160, 16:9)
              L16  output size (outsz2560_fx6_v1). Last: it needs the planes of D16 and the encoder of L19.
-           --screen adds S16 (the LCD words) after them. Then one read-only session (the debug dump) after the picture has restarted.
+           --screen adds S16 (the LCD words) after them. With --movie-check, then one read-only session (the debug dump) after the
+           picture has restarted.
            A step that finds its bytes already applied says NOTHING TO DO and counts as passed.
   putback  the reverse: S17, L17, L20, L6, D17 (--no-screen leaves out S17; on a camera without the screen step S17 says NOTHING TO DO).
            D17 puts back either memory variant. A cold boot (battery out for 10 seconds) also undoes everything.
@@ -36,12 +52,15 @@ RUN ON TWO FX6s (2026-11-25/26, repo issues 1 and 2). What they showed, and what
 
 The FX6 has no stills mode. During every USB session the camera's picture is stopped (on the A7S III and FX3, whose coprocessor
 software this is, the sensor sleeps during a session and the picture is started afresh when it ends), so each step writes while the
-picture is stopped, and the next unplug starts it with what was written.
+picture is stopped, and the next unplug starts it with what was written. (In one session, the default since 2026-11-29: once, at the
+end, with every step written.)
 
 Rules it keeps:
-- It starts only if the newest saved read-only check of this kit says VERDICT READY.
+- It writes only after the read-only check of this kit says VERDICT READY: in the same session (the default), or, with --replug, the
+  newest saved check_readonly.
 - It stops at the first step that does not end in DONE or NOTHING TO DO, and says what state that leaves.
-- Each step is one pinned library; the runner (fx6_run.py) refuses any other bytes.
+- Each step is one pinned library; the runner (fx6_run.py) refuses any other bytes (in one session: each write must be that step's
+  pinned library, in the planned order).
 Nothing is written to a firmware file or to the camera's settings. What is written lives in the running camera's memory. A cold
 boot (battery out for 10 seconds) removes it. On the A7S III the power switch removed it as well, so keep the FX6 switched on from
 the first step to the last.
@@ -69,7 +88,7 @@ E95 = ("This step puts the sensor in its full-height mode. On FX6s that has brou
 RUNNER = HERE / "fx6_run.py"
 LISTER = HERE.parent / "CT1_usb_first_contact" / "ct1_stage2_service.py"
 SHOOT = ("the normal shooting screen (not playback, not a menu), Imager Scan Mode FF, Rec Format 3840x2160 (QFHD) at 23.98p "
-         "in XAVC-I (XAVC-L crashed on one FX6 with this kit; never XAVC-L 4:2:2 10-bit), S&Q Motion off, Proxy Rec off")
+         "in XAVC-I or XAVC-L 4:2:0 8-bit (NOT XAVC-L 4:2:2 10-bit), S&Q Motion off, Proxy Rec off")
 USB = "connect the USB cable to this computer and, when the camera asks 'Connect USB Now?', choose Execute (Mass Storage)"
 
 
@@ -201,16 +220,125 @@ def step_outcome():
     return None, None
 
 
+# ------------------------------------------------------------ one USB session (one_session.py, 2026-11-29)
+
+NOT_READY_TEXT = b"fx6read fx6read_v2 check for ILME-FX6 6.02; read-only\n== summary\nVERDICT NOT READY (simulated)\n== done\n"
+
+
+def check_ready(facts):
+    """The read-only check as last_check() reads a saved one: this kit's current helper, this camera's software, VERDICT READY. (ok, text)"""
+    f = facts.get("s3") or {}
+    head = f.get("header", "")
+    current = fx6_run.LABELS[-1] + " " in head and "ILME-FX6 6.02" in head
+    ok = bool(facts.get("header_ok")) and current and bool(f.get("ready")) and not f.get("identity_differs")
+    return ok, "%s%s" % (f.get("verdict", "no verdict line"), "" if ok else ": nothing is written unless the read-only check says READY")
+
+
+def one_session_plan(steps, applying):
+    """The read-only check first for an apply (nothing is written unless it says READY), then the steps."""
+    return (("check",) if applying else ()) + tuple(steps)
+
+
+def kit_adapter(plan):
+    import one_session as osn
+    return osn, osn.KitAdapter(fx6_run.R, fx6_run.c, fx6_run, check_ok=check_ready, name="fx6_one_session_%dsteps" % len(plan))
+
+
+def one_session_selftest(plan):
+    """The whole plan as ONE session on the simulated camera (one_session.selftest). Nothing is sent to any device."""
+    osn, ad = kit_adapter(plan)
+    libs = osn.libraries(plan, ad)
+    good, bad = osn.selftest(plan, libs, ad)
+    if plan[0] == "check":                                         # this kit's gate: a check that says NOT READY stops before any write
+        keep = fx6_run.run_helper
+        fx6_run.run_helper = lambda data: (NOT_READY_TEXT, "canned") if fx6_run.WHICH == "check" else keep(data)   # use() puts it in the runner
+        try:
+            s, sim, stopped = osn.simulate(plan, libs, ad)
+        finally:
+            fx6_run.run_helper = keep
+        writes = [e["name"] for e in s.events if e["kind"] == "service_out"].count("SET_FILE2")
+        (good if stopped and writes == 1 else bad).append("the read-only check says NOT READY: the session stops after it, no write step is sent")
+    for line in good:
+        say("PASS  one session: " + line)
+    for line in bad:
+        say("FAIL  one session: " + line)
+    if bad:
+        raise SystemExit("STOP: the one-session self-test failed. Nothing was sent to any device.")
+    say("The %d steps in ONE session on the simulated camera: every check passed. Nothing was sent to any device." % len(plan))
+
+
+def one_session_apply(what, plan, shown, applying):
+    """Every step in ONE USB session: one wait for the camera, the read-only check first (an apply), no replug. Stops at the first step that
+    is not done; a step whose undo did not complete always stops. The picture is stopped for the whole session, so it restarts once, at the
+    unplug, with every step written (with --replug it restarted after each step)."""
+    try:
+        ready = wait_for_drive(True)
+    except KeyboardInterrupt:
+        ready = False
+    if not ready:
+        say()
+        say("STOPPED: the camera did not show up as a USB drive. Nothing was sent.")
+        raise SystemExit(1)
+    osn, ad = kit_adapter(plan)
+    libs = osn.libraries(plan, ad)
+    say()
+    say("All %d steps in ONE USB connection (no replug)%s. Each library is the pinned one; the session stops at the first step that is not"
+        % (len(plan), ", the read-only check first" if plan[0] == "check" else ""))
+    say("done. Before it, the whole plan runs on the simulated camera, and each library passes its own refusals and self-test.")
+    import platform
+    res = osn.run_live(plan, libs, ad, shown, first_clear=last_result_sha(),
+                       record={"which": "one_session", "model": fx6_run.MODEL, "what": what,
+                               "pc": {"platform": platform.platform(), "python": sys.version.split()[0]}})
+    rec = res.get("one_session") or {}
+    for n, e in enumerate(rec.get("steps", []), 1):
+        say("Step %d (%s): %s." % (n, e.get("step"), e.get("text")))
+    if rec.get("done") == len(plan):
+        return
+    n = rec.get("stopped_at")
+    say()
+    say("STOPPED %s: %s." % ("at step %d (%s)" % (n, plan[n - 1]) if n else "before the first step", res.get("one_session_stop") or "see the lines above"))
+    last = (rec.get("steps") or [{}])[-1]
+    f = ((last.get("ct6") or {}).get("result") or {}).get("s3") or {}
+    for ln in (f.get("problem_lines") or [])[:3]:
+        say("  " + ln)
+    if last.get("step") in ("D16", "R16") and f.get("outcome") == "NOTHING WRITTEN":
+        say("  The memory step found its table not as expected and wrote nothing. If the other memory variant is applied, run the put back first.")
+    checked = plan[0] == "check" and rec.get("done", 0) >= 1
+    written = rec.get("done", 0) - (1 if checked else 0)          # write steps that passed
+    if plan[0] == "check" and not checked:
+        say("The read-only check did not say READY (or did not finish): NOTHING WAS WRITTEN. Its lines are above.")
+        say("Cold boot the camera (battery out for 10 seconds), set %s, and run this again." % SHOOT)
+        say("(If the open-gate state is applied in this power-on, the check says NOT READY: put it back, or pull the battery, first.)")
+    elif written == 0:
+        say("No step of this run was %s. To be sure of the camera's state: cold boot it (battery out for 10 seconds)." % ("applied" if applying else "put back"))
+    else:
+        say("Steps before it are %s, the rest are not. To be sure of the camera's state: cold boot it (battery out for 10 seconds)."
+            % ("applied" if applying else "put back"))
+        say("If the camera does not take a second library in one session, run this again after a cold boot with --replug.")
+    ct6 = last.get("ct6") or {}
+    if ct6.get("library_sent") and ct6.get("library_on_camera_after") is not False:
+        say("This step's library may still be on the camera's service partition (a cold boot does not remove it). It is not loaded again")
+        say("  by itself, and the next run of any launcher of this kit deletes it before doing anything else.")
+    say("Please send the newest folders in camera_private.")
+    raise SystemExit(1)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=sorted(STEPS))
     ap.add_argument("--dry-run", action="store_true", help="show the steps and what each would send; nothing is sent")
     ap.add_argument("--screen", action="store_true", help="with apply: add the screen step S16 (it gave a broken preview on two FX6s; for testing)")
     ap.add_argument("--no-screen", action="store_true", help="with putback: leave out S17 (with apply it is the default and changes nothing)")
-    ap.add_argument("--alt-memory", action="store_true", help="with apply: the memory step's variant R16 (dmm7slot_fx6_v2: no refused request in the allocator) instead of D16. Ran once (XAVC-L): E95-311 and a crash on REC")
-    ap.add_argument("--no-movie-session", action="store_true", help="with apply or screen: leave out the closing read-only session (the debug dump)")
+    ap.add_argument("--alt-memory", action="store_true", help="with apply: WITHDRAWN memory variant R16 (dmm7slot_fx6_v2) instead of D16. With it XAVC-L crashed on REC; the same camera recorded with D16")
+    ap.add_argument("--selftest", action="store_true", help="each step's self-test on the simulated camera, and the whole run as ONE simulated session; nothing is sent")
+    ap.add_argument("--replug", action="store_true", help="the old way: each step in its own USB session, with an unplug and replug in between "
+                                                          "(and the newest saved check_readonly must say READY first)")
+    ap.add_argument("--movie-check", action="store_true", help="with apply or screen: end with the read-only session, the debug dump (a second connection)")
+    ap.add_argument("--no-movie-session", action="store_true", help="without the closing read-only session: the default since 2026-11-29 (kept for old launchers)")
     ap.add_argument("--no-meta", action="store_true", help="with apply: the encoder step without the MXF header sites (N19): the files' MXF header keeps saying 3840x2160, 16:9")
     a = ap.parse_args()
+    if a.movie_check and a.no_movie_session:
+        raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
     steps = STEPS[a.what]
     if a.no_screen and a.what not in ("apply", "putback"):
         raise SystemExit("--no-screen goes with apply or putback. Nothing was sent.")
@@ -238,32 +366,47 @@ def main():
         p = fx6_run.S3 / name
         if not p.is_file() or c.sha256(p.read_bytes()) != sha:
             raise SystemExit("%s is missing or is not the pinned build. Nothing was sent." % name)
-    say("FX6 6.02, %s: %d steps" % (a.what, len(steps)))
+    movie = closing and a.movie_check
+    plan = one_session_plan(steps, applying)
+    say("FX6 6.02, %s: %d steps, %s" % (a.what, len(steps), "one USB session per step, with a replug in between" if a.replug else
+                                         "all in ONE USB session" + (", after the read-only check in the same session" if applying else "")))
+    if not a.replug and applying:
+        say("  0. check  %s  (library %s...)" % ("the read-only check: nothing is written unless it says VERDICT READY", fx6_run.PINS["check"][1][:16]))
     for n, k in enumerate(steps, 1):
         say("  %d. %s  %s  (library %s...)" % (n, k, fx6_run.WRITE_STEPS[k][2], fx6_run.WRITE_STEPS[k][1][:16]))
-    if closing and not a.no_movie_session:
+    if movie:
         say("  then one read-only session (the debug dump) after the camera has restarted its picture. Nothing is written in it.")
-    if a.dry_run:
-        for k in steps:
+    elif a.movie_check:
+        say("  (--movie-check goes with apply or screen: there is no closing session after %s)" % a.what)
+    if a.dry_run or a.selftest:
+        mode = "--selftest" if a.selftest else "--dry-run"
+        for k in (plan if not a.replug else steps):
             say()
-            say("--- %s, what the session would send:" % k)
-            r = subprocess.run([sys.executable, "-I", "-B", str(RUNNER), k, "--dry-run"], capture_output=True, text=True, encoding="utf8", errors="replace")
-            say(r.stdout.rstrip() or r.stderr.rstrip())
+            say("--- %s, %s:" % (k, "its self-test on the simulated camera" if a.selftest else "what the session would send"))
+            r = subprocess.run([sys.executable, "-I", "-B", str(RUNNER), k, mode], capture_output=True, text=True, encoding="utf8", errors="replace")
+            out = (r.stdout.rstrip() or r.stderr.rstrip()).splitlines()
+            say("\n".join(out[-4:] if a.selftest else out))
+            if r.returncode or (a.selftest and not any("all checks passed" in x for x in out)):
+                raise SystemExit("STOP: %s's %s failed:\n%s" % (k, mode, (r.stderr or r.stdout)[-1200:]))
+        if not a.replug:
+            say()
+            one_session_selftest(plan)
         say()
-        say("Dry run only: nothing was sent to any device.")
+        say("Self-test only: nothing was sent to any device." if a.selftest else "Dry run only: nothing was sent to any device.")
         return
     chk = last_check()
-    if applying and (chk is None or not chk[1]):
+    if a.replug and applying and (chk is None or not chk[1]):     # in one session the check runs first in the same connection instead
         raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY. Nothing was sent."
                          % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
     say("This WRITES into the running camera's memory (not its firmware, not its settings).")
     if applying:
-        say("Two FX6s have run this kit's steps (2026-11-25/26). With the memory step first, one of them records clean 3840x2560 XAVC-I 23.98p.")
-        say("  NOT yet run on a camera: this exact order with D16 and without the screen step, 25p. XAVC-L with the memory step crashed")
-        say("  on REC on one FX6 (with R16): record XAVC-I.")
+        say("Two FX6s have run this apply (2026-11-26). Both recorded 3840x2560 (XAVC-I; XAVC-L on one), with E95-311 showing.")
+        say("  On one camera, without the screen step, the top ~260 rows were black on half the frames (two clean, two banded). The")
+        say("  other, with the screen step, had no band. Please report whether yours shows it, with your shutter, ISO and Shooting Mode.")
         if a.alt_memory:
-            say("  The memory variant R16 ran on one FX6 (XAVC-L): every step DONE, then E95-311 and a crash on REC. It did not avoid E95-311.")
+            say("  WITHDRAWN: the memory variant R16 ran on one FX6 (XAVC-L): every step DONE, then E95-311 and a crash on REC, no clip.")
+            say("  The same camera recorded with D16 (the default). Use it only to reproduce that crash.")
         if a.screen:
             say("  The screen step gave a broken LCD preview on both FX6s (jitter; the picture in three sections). The recording was not affected.")
     else:
@@ -277,7 +420,13 @@ def main():
         raise SystemExit("Not %s. Nothing was sent." % FIRMWARE)
     if input("Type YES to write to the camera's memory: ").strip() != "YES":
         raise SystemExit("Not confirmed. Nothing was sent.")
-    for n, k in enumerate(steps, 1):
+    if not a.replug:
+        one_session_apply(a.what, plan, FIRMWARE, applying)
+        if "L5" in steps and applying:                             # the picture restarts with every step at the unplug: E95-311 may come then
+            say()
+            for ln in E95:
+                say("NOTE  " + ln.replace("carry on with the next step", "note it"))
+    for n, k in enumerate(steps if a.replug else (), 1):
         if not wait_for_drive(n == 1):
             raise SystemExit("The camera did not show up as a USB drive. Stopped before step %d (%s)." % (n, k))
         say()
@@ -307,9 +456,11 @@ def main():
     say("All %d steps passed (%s)." % (len(steps), a.what))
     if a.what == "apply":
         say("XAVC-I QFHD and XAVC-L QFHD 4:2:0 8-bit at 23.98p now record a 3840x2560 picture.")
-        say("  (Seen on an FX6 with XAVC-I at 23.98p. XAVC-L crashed on REC on another FX6: use XAVC-I. 25p has not been shot.)")
-        say("  If E95-311 is on the screen, it stays there with beeps and a blinking lamp until the camera is switched off. One tester's")
-        say("  camera recorded XAVC-I all the same. Take the debug dump below BEFORE pressing REC, so its state is on record.")
+        say("  (Seen on two FX6s at 23.98p, XAVC-I on both and XAVC-L on one. 25p has not been shot.)")
+        say("  If E95-311 is on the screen, it stays there with beeps and a blinking lamp until the camera is switched off. Both testers'")
+        say("  cameras recorded through it. Take the debug dump %s BEFORE pressing REC, so the camera's state is on record."
+            % ("below" if movie else "(dump_info, after an unplug and replug)"))
+        say("  Check the clip for a black band at the top of some frames (see the README): please report it either way.")
         if a.no_meta:
             say("  The MXF header says 3840x2160, 16:9 (--no-meta): if an editor opens a clip squeezed, set it to 3840x2560 with square pixels.")
         else:
@@ -327,7 +478,7 @@ def main():
         say("The LCD: without the screen step it shows the whole 3:2 picture stretched sideways to fill the 16:9 panel (a circle looks wide).")
         say("  The file is not stretched.")
     if closing:
-        if a.no_movie_session:
+        if not movie:
             say(">>> Unplug USB now: the camera restarts its picture with the open-gate state.")
         else:
             movie_session()
