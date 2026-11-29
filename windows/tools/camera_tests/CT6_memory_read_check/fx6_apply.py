@@ -62,7 +62,7 @@ import fx6_run  # noqa: E402
 FIRMWARE = fx6_run.FIRMWARE
 # The order is the one that ran on an FX6 (repo issue 2): memory first, the output size last. The earlier order (L5, L16, L19) put the
 # output size in before its planes and its encoder, which is what stopped clips being written in issue 1. The put back is the mirror.
-STEPS = {"apply": ("D16", "L5", "L19", "L16"), "putback": ("L17", "L20", "L6", "D17"), "screen": ("S16",), "screen-putback": ("S17",)}
+STEPS = {"apply": ("D16", "L5", "L19", "L16"), "putback": ("L17", "L20", "L6", "D17"), "screen": ("S16",), "screen-putback": ("S17",), "fix": ("F16",), "fix-putback": ("F17",)}
 E95 = ("This step puts the sensor in its full-height mode. On FX6s that has brought up E95-311 (beeps, blinking record lamp, the code stays",
        "until power-off): on one camera at once (picture black until the next step), on another only after the last step or ~10 s into a recording.",
        "If you see it: carry on with the next step. Do NOT pull the battery. Please note when it appeared and which Rec Format was set.")
@@ -210,10 +210,13 @@ def main():
     ap.add_argument("--alt-memory", action="store_true", help="with apply: the memory step's variant R16 (dmm7slot_fx6_v2: no refused request in the allocator) instead of D16. Ran once (XAVC-L): E95-311 and a crash on REC")
     ap.add_argument("--no-movie-session", action="store_true", help="with apply or screen: leave out the closing read-only session (the debug dump)")
     ap.add_argument("--no-meta", action="store_true", help="with apply: the encoder step without the MXF header sites (N19): the files' MXF header keeps saying 3840x2160, 16:9")
+    ap.add_argument("--fix", action="store_true", help="with apply or putback: include F16/F17 (fx6_fix_e95_dist_v1: suppress E95-311 at 0x00e4f278 and bypass forced lens distortion warp at 0x01626dc0; runs before D16/L5)")
     a = ap.parse_args()
     steps = STEPS[a.what]
     if a.no_screen and a.what not in ("apply", "putback"):
         raise SystemExit("--no-screen goes with apply or putback. Nothing was sent.")
+    if a.fix and a.what not in ("apply", "putback"):
+        raise SystemExit("--fix goes with apply or putback. Nothing was sent.")
     if (a.screen or a.alt_memory) and a.what != "apply":
         raise SystemExit("--screen and --alt-memory go with apply. Nothing was sent.")
     if a.screen and a.no_screen:
@@ -228,9 +231,11 @@ def main():
     with_screen = (a.screen if a.what == "apply" else not a.no_screen) and "S16" in fx6_run.WRITE_STEPS
     if a.what in ("apply", "putback") and with_screen:
         steps = steps + STEPS["screen"] if a.what == "apply" else STEPS["screen-putback"] + steps
+    if a.fix:
+        steps = STEPS["fix"] + steps if a.what == "apply" else steps + STEPS["fix-putback"]
     with_screen = with_screen or a.what in ("screen", "screen-putback")
-    applying = a.what in ("apply", "screen")
-    closing = applying
+    applying = a.what in ("apply", "screen", "fix")
+    closing = a.what in ("apply", "screen")
     for k in steps:                                  # every library must be the pinned one before anything starts
         if k not in fx6_run.WRITE_STEPS:
             raise SystemExit("Step %s is not in this kit. Nothing was sent." % k)

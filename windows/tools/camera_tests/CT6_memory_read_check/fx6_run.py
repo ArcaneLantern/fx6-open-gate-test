@@ -69,9 +69,13 @@ WRITE_STEPS = {
     # The LCD step (optional, on top of the open-gate state): the same level 16/17 code with the LCD words (lcd32_fx6_v1, build/build_lcd_fx6.py).
     "S16": ("libJit_fx6_S16.so", "2d775ea9843da83d267b48fb8462fb9d38a751b6266f056ec73f0f0f7603d442", "apply the LCD words lcd32_fx6_v1 (the 3:2 picture pillarboxed on the 16:9 LCD, and LCD Monitor De-Squeeze ratios for a 3:2 picture: 8 words)"),
     "S17": ("libJit_fx6_S17.so", "d336fcd1d7bfbc7f879409978c94c43c0cf6428b18de3b0721feefca7545c999", "put back the LCD words lcd32_fx6_v1"),
+    # Experimental 2-word coprocessor RAM fix (fx6_fix_e95_dist_v1): suppress E95-311 (0x00e4f278 = 0x7fffffff)
+    # and set 0x01626dc3 = 0x18 (0x01626dc0 = 0x18000000).
+    "F16": ("libJit_fx6_F16.so", "ef601564d85a8715b6f05ed234abcd3a5828b0b8504b2cbae06f5a77472e8a1c", "apply the E95-311 + electronic-lens distortion bypass words fx6_fix_e95_dist_v1 (2 words: suppress E95-311 at 0x00e4f278, bypass forced lens distortion warp at 0x01626dc0)"),
+    "F17": ("libJit_fx6_F17.so", "92ea13187fe48167f3e4183a97e72c3f2a94026ba740dda28243629a91851e72", "put back the E95-311 + electronic-lens distortion bypass words fx6_fix_e95_dist_v1"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "D": 600, "R": 700}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "D": 600, "R": 700, "F": 800}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 # Lines every result carries on this camera and that mean nothing: the helper's file list names folders (/proc/driver/pcie/*, /log/cp), which
 # read as error -21, and log files longer than the copy's limit.
 BENIGN = re.compile(r"^!! (read failed -21|truncated at \d+ bytes)$")
@@ -82,6 +86,12 @@ WHICH = "check"
 EARLIER_LIBS = {
     "352d21b7a5458a3e4abadef6b833d2f9650f52d7d52a9835af3ec9ca3c4e656a": "the first kit's read-only check (fx6read_v1)",
     "fdda69f802dc21453681117e0e521e0d755207f97d81bd35fc44cb18b4f0868a": "the first kit's read-only dump (fx6read_v1)",
+    "588512f39b9513bd41dfb80d90f4d311f403b8f677ca4b9fe87ebb266482163b": "experimental F16 v1 (fx6_fix_e95_dist_v1)",
+    "30d3e9701960f5df7cf3e0836472cb3225aaf51e015d8e1637f857a676c0d019": "experimental F17 v1 (fx6_fix_e95_dist_v1)",
+    "775c9e04f7bfd8449561e5b9d0c1826b65acd93d3783da5559a8fe0b7399e9a7": "experimental F16 v2 (fx6_fix_e95_sele_v2)",
+    "9da9f224f3118b8e6b49490cb9340397e46e04ea84e62e73fca5e89550487cc7": "experimental F17 v2 (fx6_fix_e95_sele_v2)",
+    "8d3aeee2eee194fdf3c3270b74d36ef3ce7cd37db6807a2f4e5ff6036371e46c": "experimental F16 (fx6_fix_e95_only_v1)",
+    "e2d41d5d553ae5082620f21c7837bcd389c7ba4cc4b6fa8ce7de56aec119c31f": "experimental F17 (fx6_fix_e95_only_v1)",
 }
 EXTRA_LIBS = {}                                   # --remove-library: one more file, named by its SHA-256 on the command line
 
